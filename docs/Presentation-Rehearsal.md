@@ -1,81 +1,88 @@
-# Savepoint presentation rehearsal
+# Savepoint: slide script and study guide
 
-La'Damian Cunningham — November 19, 2026
+La'Damian Cunningham
 
-Repository: https://github.com/LCUNNIN4/savepoint-game-store
+Use these notes with the seven-slide presentation. Practice the ideas, then speak in your own words. Allow about five minutes, including the demo.
 
-## Five-minute speaking plan
+## Slide 1: Introduction
 
-1. **0:00–0:25 — Introduction.** “Savepoint is a staff application for a video game store. It manages games, customers and orders using a relational database.”
-2. **0:25–0:55 — Architecture.** “The browser sends JSON to Flask. Flask validates it and runs SQL through the MySQL connector. The database stores the records and enforces relationships.”
-3. **0:55–1:35 — Database.** Explain one publisher to many games and one customer to many orders. Explain why game_genres and order_items are junction tables. Mention that order_items stores the purchase-time price.
-4. **1:35–2:05 — CRUD.** “POST creates, GET reads, PUT updates and DELETE removes records.” Show the game catalogue and its controls.
-5. **2:05–2:50 — Transactions.** Explain an order with 8 copies available: buying 2 leaves 6, and cancelling the pending order restores 8. If any requested game has insufficient stock, the transaction rolls back the entire order.
-6. **2:50–3:15 — Verification.** “All 12 API tests passed. They cover CRUD, constraints and order behaviour. This is a local demonstration; login and payments are outside its scope.”
-7. **3:15–5:00 — Live demo.** Follow the steps below and finish by showing the repository link.
+About 25 seconds.
 
-Use these as practice notes, then explain the project in your own words.
+SAY: “My project is called Savepoint. It is a management system for a video game store. Staff can manage the game catalogue, publishers, genres and customers, and create orders. The project uses a MySQL relational database, a Flask backend written in Python, and a browser interface.”
 
-## Before class
+UNDERSTAND: Staff-facing means the person using it is managing the store. It is not a customer checkout website.
 
-- Start MySQL and double-click **Start Game Store.cmd** in your project folder.
-- Open http://127.0.0.1:5000/ and verify that the dashboard shows “Store connected”.
-- Have the presentation, report and GitHub page open.
-- Use the supplied sample customers and games for the demonstration.
-- Do not run `init_db.py` or the automated tests against data you want to keep. They recreate/reset sample data.
+Source: README, app.py and schema.sql.
 
-## Live demo sequence
+## Slide 2: How the application works
 
-1. Open **Genres** and add `Class Demo` to show creation.
-2. Find that entry to show reading, then edit it to `Class Demo Updated`.
-3. Delete that unused genre to show deletion. Avoid deleting existing catalogue data.
-4. Open **Games**, choose a game with stock, and note its quantity.
-5. Select **New order**, choose a sample customer, add that game with quantity 1, and place the order.
-6. Verify that stock fell by 1. Open **Orders**, inspect the new order's details, and explain its saved price.
-7. Cancel that pending order and verify that stock returned to its starting value.
-8. If the server is unavailable, use the report screenshots and explain these same steps.
+About 35 seconds.
 
-## Questions you should be able to answer
+SAY: “The application has three main parts. The frontend is the page the user sees. JavaScript sends requests to the Flask API. Flask checks those requests and runs SQL against MySQL. The database sends the results back, and the page displays them. For example, when I save a game, that information travels through the API before it becomes a database record.”
 
-**Why MySQL?** It stores related records and enforces keys, relationships and constraints. InnoDB supports the transactions used by orders.
+UNDERSTAND: An API is the set of requests the frontend can make to the backend. JSON is the format used to send the data. SQL is the language used to read and change database records.
 
-**What is a primary key?** A column or combination of columns that uniquely identifies a row, such as game_id or the game_id/genre_id pair.
+Source: static/app.js, routes/games.py, db.py.
 
-**What is a foreign key?** A reference to a row in another table. games.publisher_id points to publishers.publisher_id.
+## Slide 3: Database relationships
 
-**Why have game_genres?** A game may have several genres, and a genre may apply to several games. The junction table stores each association without repeating game details.
+About 45 seconds.
 
-**Why save unit_price in order_items?** It is the price charged for that particular purchase. Changing today's catalogue price must not rewrite historical orders.
+SAY: “The database has seven tables. A publisher can have many games, and a customer can have many orders. A game can have several genres, so game_genres connects games and genres. The order_items table connects each order to the games being purchased. It also stores the quantity and price at the time of purchase. A view called order_totals calculates each order’s total.”
 
-**What does a transaction do?** It groups several changes so they all succeed together or are all rolled back. This prevents a partial order from deducting only some stock.
+UNDERSTAND: A primary key identifies a row, such as game_id. A foreign key points to a related row, such as publisher_id in games. A junction table stores links in a many-to-many relationship. The seven tables are publishers, genres, games, game_genres, customers, orders and order_items.
 
-**What does FOR UPDATE do?** It locks selected game rows during the transaction so competing orders cannot both treat the same last copy as available.
+Source: database/schema.sql.
 
-**Why use SQL parameters?** Values are passed separately from SQL text instead of being concatenated into the query.
+## Slide 4: CRUD
 
-**Why can some deletes fail?** Foreign keys protect records that other records still reference. For example, a game in an order cannot be removed.
+About 30 seconds.
 
-**What is order_totals?** A database view that calculates item counts and totals from order_items. It avoids storing a second total that could become inconsistent.
+SAY: “CRUD stands for create, read, update and delete. In the catalogue, adding a game is create, displaying or searching games is read, editing a price is update, and removing a permitted game is delete. The API uses POST, GET, PUT and DELETE for these actions. Some deletions are blocked because other records depend on that information.”
 
-**Why does cancellation not add stock twice?** The API only allows a pending order to change status. A cancelled order cannot be cancelled again.
+UNDERSTAND: Deleting a game already used in an order would break the order history. A foreign key prevents that. You can demonstrate all four operations safely using a new, unused genre.
 
-**Does pip install MySQL Server?** No. Pip installs the Python dependencies, including the connector. MySQL Server is installed and started separately.
+Source: routes/games.py and database/schema.sql.
 
-**What did AI help with?** AI assisted development, UI changes and documentation. Be specific about your own review, changes and understanding; do not claim work or understanding you cannot demonstrate.
+## Slide 5: Orders and stock
 
-## Files to know
+About 45 seconds.
 
-- `database/schema.sql`: tables, foreign keys, constraints and the view.
-- `routes/games.py`: catalogue CRUD and filtering.
-- `routes/orders.py`: order transactions and stock restoration.
-- `db.py`: pooled connections, parameterised queries and transaction helper.
-- `static/app.js`: API calls, section navigation and form saves.
-- `requirements.txt`: pinned Python packages installed by pip.
+SAY: “Orders need several database changes to succeed together. The application creates the order, saves its items and subtracts stock inside a transaction. If any item is unavailable, it rolls back the entire order. For example, if a game starts with eight copies and I order two, six remain. Cancelling that pending order restores the two copies. The application also locks the game rows while checking stock so competing orders cannot both buy the same last copy.”
 
-## Submission checklist
+UNDERSTAND: A transaction means all the related changes happen, or none happen. A rollback undoes that transaction’s changes. A pending order may be completed or cancelled; completed and cancelled orders cannot change status again. Saving unit_price preserves the original price even if the catalogue price changes later.
 
-- Submit **Savepoint-Project-Report.pdf** by November 18, 2026.
-- Include https://github.com/LCUNNIN4/savepoint-game-store wherever the course asks for the repository URL.
-- Check the repository opens while signed out.
-- Rehearse the five-minute presentation and the stock example before November 19.
-- Follow any additional upload or naming rules in your course portal.
+Source: routes/orders.py and db.py.
+
+## Slide 6: Validation and limits
+
+About 25 seconds.
+
+SAY: “The project passed twelve API tests in a separate test database. These checks cover CRUD operations, invalid input, duplicates, foreign keys and order behaviour. The database also rejects negative stock and duplicate customer emails. This is a local classroom application. User login, online payments and production hosting would be future improvements.”
+
+UNDERSTAND: API tests send requests and check the returned results and database behaviour. They do not prove that every possible bug is absent. Do not run the tests on records you want to keep because they reset the sample database.
+
+Source: tests/test_api.py and verified test run from the project update.
+
+## Slide 7: Live demonstration
+
+About 90 seconds.
+
+SAY WHILE DEMONSTRATING: “First, I’ll add a temporary genre called Class Demo. Now I can see it in the list, edit its name and delete it. That demonstrates CRUD. Next, I’ll note this game’s stock and place an order for one copy. The stock decreases by one. I can open the order details, cancel the pending order, and check that the stock returns to the original amount. This shows that the interface, API and database work together.”
+
+ACTIONS: Genres > add Class Demo > rename Class Demo Updated > delete that unused entry. Games > choose an in-stock game and note stock. New order > sample customer > chosen game > quantity 1 > place. Orders > open the new order’s details > cancel pending order > return to Games and verify stock.
+
+IF SOMETHING FAILS: Describe the error you see. Use the screenshots to explain the intended workflow rather than claiming it succeeded.
+
+Source: running application and routes/orders.py.
+
+## Quick understanding check
+
+1. What happens between pressing Save and seeing the new game?
+2. Why does game_genres need both a game ID and a genre ID?
+3. If the second item in an order has no stock, what should happen to the first item?
+4. Why keep a purchase-time price in order_items?
+5. Why can cancelling an order only restore stock once?
+
+Answers: the browser sends JSON to Flask, Flask validates and writes to MySQL, then the browser refreshes; the IDs identify the association; roll back the whole order; protect historical prices; only pending orders can be cancelled.
+
